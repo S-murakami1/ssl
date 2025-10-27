@@ -20,6 +20,7 @@ from torchvision import models as torchvision_models
 from loguru import logger
 import utils
 import vision_transformer as vits
+from npy_loader import VolumeSliceFolder
 
 print(config)
 
@@ -29,13 +30,17 @@ def train_dino(config):
     np.random.seed(config.seed)
     cudnn.benchmark = True
     
+    # 出力ディレクトリを作成
+    os.makedirs(config.output_dir, exist_ok=True, mode=0o755)
+    print(f"出力ディレクトリ: {config.output_dir} (存在: {os.path.exists(config.output_dir)})")
+    
     transform = DataAugmentationDINO(
         config.global_crops_scale,
         config.local_crops_scale,
         config.local_crops_number,
     )
 
-    dataset = datasets.ImageFolder(config.data_path, transform=transform)
+    dataset = VolumeSliceFolder(config.data_path, transform=transform)
     data_loader = torch.utils.data.DataLoader(
         dataset,
         batch_size=config.batch_size_per_gpu,
@@ -47,11 +52,11 @@ def train_dino(config):
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    student = vits.vit_tiny(
+    student = vits.vit_base(
         patch_size=config.patch_size, 
         drop_path_rate=config.drop_path_rate,
     )
-    teacher = vits.vit_tiny(
+    teacher = vits.vit_base(
         patch_size=config.patch_size,
     )
     embed_dim = student.embed_dim
